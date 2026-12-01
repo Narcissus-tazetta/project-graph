@@ -12,11 +12,9 @@
 
 <svelte:head>
 	<link rel="icon" href={asset('favicon.svg')} type="image/svg+xml" />
-	<title>Downloads</title>
 	<meta name="description" content="Download stats across projects" />
 	<meta property="og:type" content="website" />
 	<meta property="og:site_name" content="Downloads" />
-	<meta property="og:title" content="Downloads" />
 	<meta property="og:description" content="Download stats across projects" />
 	<meta property="og:image" content="https://stats.prason.dev/og.png" />
 	<meta property="og:image:width" content="1200" />

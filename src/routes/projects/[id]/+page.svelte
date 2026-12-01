@@ -24,6 +24,11 @@
 	const series = $derived([{ label: p.name, color: '#4c8dff', values: toValues(points) }]);
 </script>
 
+<svelte:head>
+	<title>{p.name} · Downloads</title>
+	<meta property="og:title" content="{p.name} · Downloads" />
+</svelte:head>
+
 <a class="back" href={resolve('/')}>← All projects</a>
 
 <p class="label">Project</p>
@@ -53,7 +58,7 @@
 
 <p class="label sec">{graph.mode === 'total' ? 'Total over time' : 'Daily increase'}</p>
 {#if days.length >= 2}
-	<Chart {series} {days} mode="line" />
+	<Chart {series} {days} mode="line" partialLast={points.at(-1)?.partial ?? false} />
 {:else}
 	<p class="empty">
 		The chart appears once there are snapshots from {graph.mode === 'total' ? 'two' : 'three'} different days.

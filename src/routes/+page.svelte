@@ -48,7 +48,15 @@
 	);
 	const colorOf = (id: string) => COLORS[data.projects.findIndex((p) => p.id === id) % COLORS.length];
 	const need = $derived(graph.mode === 'total' ? 'two' : 'three');
+	// 取得は全プロジェクト同時なので、最後の日が途中かどうかは全系列で共通
+	const partialLast = $derived(data.projects.some((p) => p.daily.at(-1)?.partial));
+	const changed = (p: (typeof data.projects)[number]) => (p.daily.at(-1)?.total ?? 0) !== (p.daily[0]?.total ?? 0);
 </script>
+
+<svelte:head>
+	<title>Downloads</title>
+	<meta property="og:title" content="Downloads" />
+</svelte:head>
 
 <p class="label">Overview</p>
 <h1 class="num">{fmt(grandTotal)} downloads</h1>
@@ -56,7 +64,7 @@
 
 <section>
 	{#if days.length >= 2}
-		<Chart {series} {days} mode="line" />
+		<Chart {series} {days} mode="line" {partialLast} />
 	{:else}
 		<p class="empty">The chart appears once there are snapshots from {need} different days.</p>
 	{/if}
@@ -82,11 +90,12 @@
 				<span class="val num">
 					{#if isGrowth(sort)}{fmtDelta(p.deltas[sort])}{:else}{fmt(p.total)}{/if}
 				</span>
-				{#if pointsOf(p).length >= 2}
+				{#if pointsOf(p).length >= 2 && changed(p)}
 					<span class="spark">
 						<Chart
 							compact
 							mode="line"
+							{partialLast}
 							days={pointsOf(p).map((d) => d.day)}
 							series={[{ label: p.name, color: colorOf(p.id), values: toValues(pointsOf(p)) }]}
 						/>

@@ -32,7 +32,9 @@ export function saveGraphMode() {
 /** 日ごとの累計を、選択中のモードの値に変換する。増加数は初日が取れないため1日短くなる */
 export function pointsFor(daily: DailyPoint[], mode: GraphMode): DailyPoint[] {
   if (mode === "total") return daily;
-  return daily.slice(1).map((d, i) => ({ day: d.day, total: d.total - daily[i].total }));
+  return daily
+    .slice(1)
+    .map((d, i) => ({ day: d.day, total: d.total - daily[i].total, partial: d.partial }));
 }
 
 export function toValues(points: DailyPoint[]): Series["values"] {

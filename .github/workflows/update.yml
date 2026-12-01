@@ -1,8 +1,7 @@
 name: Update data and deploy
 
 on:
-  schedule:
-    - cron: "17 */3 * * *"
+  # 定期実行は worker/ の Cloudflare Cron Trigger から workflow_dispatch で起動する
   workflow_dispatch:
   push:
     branches: [main]

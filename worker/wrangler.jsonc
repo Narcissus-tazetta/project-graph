@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "project-graph-trigger",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // GitHub の schedule は数時間単位で遅れたり抜けたりするため、Worker の Cron から取得を起動する
+  "triggers": { "crons": ["17 */3 * * *"] },
+  // Cron で動くだけで HTTP には応えないため、公開 URL は持たせない
+  "workers_dev": false,
+  "preview_urls": false,
+  "secrets": { "required": ["GITHUB_TOKEN"] },
+  "observability": { "enabled": true, "traces": { "enabled": true } }
+}
