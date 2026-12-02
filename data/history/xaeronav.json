@@ -260,5 +260,13 @@
 			"modrinth": 5002,
 			"curseforge": 8049
 		}
+	},
+	{
+		"t": "2026-12-02T00:17:19.566Z",
+		"sources": {
+			"github": 1192,
+			"modrinth": 5011,
+			"curseforge": 8055
+		}
 	}
 ]
