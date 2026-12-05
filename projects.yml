@@ -17,3 +17,6 @@ projects:
   - id: dockmorph
     name: DockMorph
     github: Narcissus-tazetta/DockMorph
+  - id: pacerill
+    name: PaceRill
+    github: Narcissus-tazetta/PaceRill
