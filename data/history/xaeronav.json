@@ -684,5 +684,13 @@
 			"modrinth": 5598,
 			"curseforge": 8760
 		}
+	},
+	{
+		"t": "2026-12-08T12:17:24.942Z",
+		"sources": {
+			"github": 1192,
+			"modrinth": 5608,
+			"curseforge": 8766
+		}
 	}
 ]
