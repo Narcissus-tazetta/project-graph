@@ -32,6 +32,7 @@
 
 	const hidden = new SvelteSet<string>();
 	const visible = $derived(series.filter((s) => !hidden.has(s.label)));
+	let scale = $state<'linear' | 'log'>('linear');
 
 	function toggle(label: string) {
 		if (hidden.has(label)) hidden.delete(label);
@@ -64,9 +65,31 @@
 		if (lo === Infinity) return { lo: 0, hi: 1 };
 		return { lo, hi: Math.max(hi, lo + MIN_COMPACT_SPAN) };
 	});
-	const y = (v: number) => PAD.t + (1 - (v - range.lo) / (range.hi - range.lo)) * (H - PAD.t - PAD.b);
+	const mapY = (v: number) => (scale === 'log' && !compact ? Math.log10(Math.max(0, v) + 1) : v);
+	const yLo = $derived(mapY(range.lo));
+	const yHi = $derived(mapY(range.hi));
+	const y = (v: number) => PAD.t + (1 - (mapY(v) - yLo) / (yHi - yLo || 1)) * (H - PAD.t - PAD.b);
 
-	const ticks = $derived([...new Set([0, 0.25, 0.5, 0.75, 1].map((r) => Math.round(range.hi * r)))]);
+	const ticks = $derived.by(() => {
+		if (scale === 'linear') {
+			return [...new Set([0, 0.25, 0.5, 0.75, 1].map((r) => Math.round(range.hi * r)))];
+		}
+		const candidates = [0];
+		for (let p = 1; p < range.hi; p *= 10) candidates.push(p);
+		candidates.push(range.hi);
+		// ラベル同士が重ならないよう、前の目盛りと上端(最大値)の両方から一定以上離れるべき乗だけ残す
+		const minGap = 18;
+		const result = [0];
+		const topY = y(range.hi);
+		for (let i = 1; i < candidates.length - 1; i++) {
+			const cy = y(candidates[i]);
+			if (y(result.at(-1)!) - cy >= minGap && cy - topY >= minGap) {
+				result.push(candidates[i]);
+			}
+		}
+		if (range.hi > 0) result.push(range.hi);
+		return result;
+	});
 
 	const coords = (s: Series) =>
 		days.flatMap((d, i) => (s.values[d] === undefined ? [] : [{ i, x: xs[i], y: y(s.values[d]) }]));
@@ -102,65 +125,76 @@
 <svelte:window onpointerdown={compact ? undefined : onWindowPointer} />
 
 <div class="chart" bind:this={root} bind:clientWidth={width}>
-	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-	<svg
-		viewBox="0 0 {W} {H}"
-		width={W}
-		height={H}
-		role="img"
-		onpointermove={compact ? undefined : onMove}
-		onpointerdown={compact ? undefined : onMove}
-		onpointerleave={compact ? undefined : onLeave}
-	>
-		{#if !compact}
-			{#each ticks as tick (tick)}
-				<line x1={PAD.l} x2={W - PAD.r} y1={y(tick)} y2={y(tick)} class="grid" />
-				<text x={PAD.l - 8} y={y(tick) + 4} class="axis" text-anchor="end">{fmt(tick)}</text>
-			{/each}
-			<text x={PAD.l} y={H - 6} class="axis">{days[0]}</text>
-			<text x={W - PAD.r} y={H - 6} class="axis" text-anchor="end">{days.at(-1)}</text>
-		{/if}
-
-		{#each visible as s (s.label)}
-			{#if mode === 'line'}
-				{@const cs = coords(s)}
-				{@const split = partialLast && cs.at(-1)?.i === lastIndex}
-				<polyline points={join(split ? cs.slice(0, -1) : cs)} fill="none" stroke={s.color} stroke-width="2" stroke-linejoin="round" />
-				{#if split}
-					<polyline points={join(cs.slice(-2))} fill="none" stroke={s.color} stroke-width="2" stroke-dasharray="4 4" />
-				{/if}
-				{#if !compact && days.length <= 40}
-					{#each cs as c (c.i)}
-						<circle cx={c.x} cy={c.y} r="2.5" fill={s.color} />
-					{/each}
-				{/if}
-			{:else}
-				{#each days as d, i (d)}
-					{#if s.values[d] !== undefined}
-						{@const bw = Math.max(2, ((W - PAD.l - PAD.r) / days.length) * 0.6)}
-						<rect x={xs[i] - bw / 2} y={y(s.values[d])} width={bw} height={y(0) - y(s.values[d])} fill={s.color} rx="2" />
-					{/if}
-				{/each}
-			{/if}
-		{/each}
-
-		{#if hover !== null}
-			<line x1={xs[hover]} x2={xs[hover]} y1={PAD.t} y2={H - PAD.b} class="cursor" />
-		{/if}
-	</svg>
-
-	{#if hover !== null}
-		<div class="tip" style:left="{(xs[hover] / W) * 100}%" style:transform="translateX({tipShift(xs[hover])})">
-			<div class="tip-day">
-				{days[hover]}{#if partialLast && hover === lastIndex}&nbsp;· so far{/if}
+	{#if !compact}
+		<div class="controls">
+			<div class="scale" role="group" aria-label="Y-axis scale">
+				<button type="button" aria-pressed={scale === 'linear'} onclick={() => (scale = 'linear')}>Linear</button>
+				<button type="button" aria-pressed={scale === 'log'} onclick={() => (scale = 'log')}>Log</button>
 			</div>
-			{#each visible as s (s.label)}
-				{#if s.values[days[hover]] !== undefined}
-					<div><span class="dot" style:background={s.color}></span>{s.label} {fmt(s.values[days[hover]])}</div>
-				{/if}
-			{/each}
 		</div>
 	{/if}
+
+	<div class="plot">
+		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+		<svg
+			viewBox="0 0 {W} {H}"
+			width={W}
+			height={H}
+			role="img"
+			onpointermove={compact ? undefined : onMove}
+			onpointerdown={compact ? undefined : onMove}
+			onpointerleave={compact ? undefined : onLeave}
+		>
+			{#if !compact}
+				{#each ticks as tick (tick)}
+					<line x1={PAD.l} x2={W - PAD.r} y1={y(tick)} y2={y(tick)} class="grid" />
+					<text x={PAD.l - 8} y={y(tick) + 4} class="axis" text-anchor="end">{fmt(tick)}</text>
+				{/each}
+				<text x={PAD.l} y={H - 6} class="axis">{days[0]}</text>
+				<text x={W - PAD.r} y={H - 6} class="axis" text-anchor="end">{days.at(-1)}</text>
+			{/if}
+
+			{#each visible as s (s.label)}
+				{#if mode === 'line'}
+					{@const cs = coords(s)}
+					{@const split = partialLast && cs.at(-1)?.i === lastIndex}
+					<polyline points={join(split ? cs.slice(0, -1) : cs)} fill="none" stroke={s.color} stroke-width="2" stroke-linejoin="round" />
+					{#if split}
+						<polyline points={join(cs.slice(-2))} fill="none" stroke={s.color} stroke-width="2" stroke-dasharray="4 4" />
+					{/if}
+					{#if !compact && days.length <= 40}
+						{#each cs as c (c.i)}
+							<circle cx={c.x} cy={c.y} r="2.5" fill={s.color} />
+						{/each}
+					{/if}
+				{:else}
+					{#each days as d, i (d)}
+						{#if s.values[d] !== undefined}
+							{@const bw = Math.max(2, ((W - PAD.l - PAD.r) / days.length) * 0.6)}
+							<rect x={xs[i] - bw / 2} y={y(s.values[d])} width={bw} height={y(0) - y(s.values[d])} fill={s.color} rx="2" />
+						{/if}
+					{/each}
+				{/if}
+			{/each}
+
+			{#if hover !== null}
+				<line x1={xs[hover]} x2={xs[hover]} y1={PAD.t} y2={H - PAD.b} class="cursor" />
+			{/if}
+		</svg>
+
+		{#if hover !== null}
+			<div class="tip" style:left="{(xs[hover] / W) * 100}%" style:transform="translateX({tipShift(xs[hover])})">
+				<div class="tip-day">
+					{days[hover]}{#if partialLast && hover === lastIndex}&nbsp;· so far{/if}
+				</div>
+				{#each visible as s (s.label)}
+					{#if s.values[days[hover]] !== undefined}
+						<div><span class="dot" style:background={s.color}></span>{s.label} {fmt(s.values[days[hover]])}</div>
+					{/if}
+				{/each}
+			</div>
+		{/if}
+	</div>
 
 	{#if !compact && series.length > 1}
 		<ul class="legend">
@@ -176,8 +210,41 @@
 </div>
 
 <style>
-	.chart {
+	.plot {
 		position: relative;
+	}
+	.controls {
+		display: flex;
+		justify-content: flex-end;
+		margin-bottom: 8px;
+	}
+	.scale {
+		display: inline-flex;
+		background: var(--card);
+		border: 1px solid var(--line);
+		border-radius: 8px;
+		padding: 2px;
+	}
+	.scale button {
+		background: none;
+		border: 0;
+		border-radius: 6px;
+		padding: 3px 10px;
+		color: var(--muted);
+		font: inherit;
+		font-size: 12px;
+		cursor: pointer;
+	}
+	.scale button:hover {
+		color: var(--fg);
+	}
+	.scale button[aria-pressed='true'] {
+		background: var(--line);
+		color: var(--fg);
+	}
+	.scale button:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
 	}
 	svg {
 		display: block;
