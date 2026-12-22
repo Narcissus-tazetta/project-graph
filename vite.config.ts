@@ -12,8 +12,6 @@ export default defineConfig({
       },
 
       adapter: adapter(),
-      // GitHub Pages のプロジェクトサイトはリポジトリ名のサブパス配下で配信される
-      paths: { base: (process.env.BASE_PATH ?? "") as "" | `/${string}` },
     }),
   ],
 });

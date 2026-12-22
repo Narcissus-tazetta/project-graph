@@ -1,6 +1,6 @@
 # project-graph
 
-Download counts for my projects in one static site. A Cloudflare Worker (`worker/`) starts the GitHub Actions workflow every 3 hours; the workflow fetches the numbers, appends them to `data/history/`, and deploys the SvelteKit site to GitHub Pages.
+Download counts for my projects in one static site. A Cloudflare Worker (`worker/`) starts the GitHub Actions workflow every 3 hours; the workflow fetches the numbers, appends them to `data/history/`, and deploys the SvelteKit site to Cloudflare Pages.
 
 ## Sources
 
